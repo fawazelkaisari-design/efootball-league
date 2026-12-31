@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>eFootball League Manager</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Outfit for sharp sports typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Outfit', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              950: '#070b14',
+              900: '#0b1120',
+              800: '#131c31',
+              700: '#1e293b',
+            },
+            pitch: {
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+            },
+            electric: {
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom subtle scrollbar & animations */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+    .tab-fade {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Remove number input spinners */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+    .glass-card {
+      background: rgba(19, 28, 49, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+  </style>
+</head>
+<body class="bg-navy-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-pitch-500/30 selection:text-pitch-400">
+
+  <!-- Background ambient glow -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none -z-10">
+    <div class="absolute -top-40 -left-40 w-96 h-96 bg-pitch-500/10 rounded-full blur-[120px]"></div>
+    <div class="absolute top-1/3 -right-40 w-96 h-96 bg-electric-500/10 rounded-full blur-[120px]"></div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 glass-card border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between py-3.5 gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-pitch-500 to-electric-500 flex items-center justify-center shadow-lg shadow-pitch-500/20">
+            <i class="fa-solid fa-futbol text-navy-950 text-xl"></i>
+          </div>
+          <div>
+            <h1 class="font-display font-extrabold text-xl tracking-tight leading-none text-white">
+              eFootball <span class="text-transparent bg-clip-text bg-gradient-to-r from-pitch-400 to-electric-400">League</span>
+            </h1>
+            <p class="text-[11px] text-slate-400 font-medium tracking-wider uppercase mt-0.5">Tournament Control Center</p>
+          </div>
+        </div>
+
+        <!-- Header Actions -->
+        <div class="flex items-center flex-wrap gap-2">
+          <button onclick="openImportExportModal()" class="px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700/70 text-xs font-medium text-slate-200 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-arrow-right-arrow-left text-electric-400"></i>
+            <span>Data</span>
+          </button>
+          <button onclick="loadSampleLeaguePrompt()" class="px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700/70 text-xs font-medium text-slate-200 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-wand-magic-sparkles text-pitch-400"></i>
+            <span class="hidden sm:inline">Sample League</span>
+            <span class="sm:hidden">Sample</span>
+          </button>
+          <button onclick="confirmResetLeague()" class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-400 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex overflow-x-auto no-scrollbar gap-1 -mb-px" aria-label="Tabs">
+        <button data-tab="standings" onclick="switchTab('standings')" class="tab-btn whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 transition flex items-center gap-2">
+          <i class="fa-solid fa-trophy"></i> Standings
+        </button>
+        <button data-tab="teams" onclick="switchTab('teams')" class="tab-btn whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 transition flex items-center gap-2">
+          <i class="fa-solid fa-users"></i> Teams & Managers
+        </button>
+        <button data-tab="fixtures" onclick="switchTab('fixtures')" class="tab-btn whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 transition flex items-center gap-2">
+          <i class="fa-solid fa-calendar-days"></i> Fixtures
+          <span id="badge-fixtures" class="ml-0.5 px-1.5 py-0.5 text-[10px] rounded-full bg-navy-700 text-slate-300 font-bold">0</span>
+        </button>
+        <button data-tab="history" onclick="switchTab('history')" class="tab-btn whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 transition flex items-center gap-2">
+          <i class="fa-solid fa-clock-rotate-left"></i> Match History
+          <span id="badge-history" class="ml-0.5 px-1.5 py-0.5 text-[10px] rounded-full bg-navy-700 text-slate-300 font-bold">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- KPI Dashboard Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-electric-500/15 border border-electric-500/20 flex items-center justify-center text-electric-400 shrink-0">
+          <i class="fa-solid fa-shield-halved text-lg"></i>
+        </div>
+        <div>
+          <p class="text-xs text-slate-400 font-medium">Total Teams</p>
+          <p id="kpi-teams" class="font-display text-2xl font-bold text-white leading-tight">0</p>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-pitch-500/15 border border-pitch-500/20 flex items-center justify-center text-pitch-400 shrink-0">
+          <i class="fa-solid fa-circle-check text-lg"></i>
+        </div>
+        <div>
+          <p class="text-xs text-slate-400 font-medium">Matches Played</p>
+          <p id="kpi-played" class="font-display text-2xl font-bold text-white leading-tight">0</p>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+          <i class="fa-solid fa-hourglass-half text-lg"></i>
+        </div>
+        <div>
+          <p class="text-xs text-slate-400 font-medium">Upcoming Fixtures</p>
+          <p id="kpi-upcoming" class="font-display text-2xl font-bold text-white leading-tight">0</p>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-purple-500/15 border border-purple-500/20 flex items-center justify-center text-purple-400 shrink-0">
+          <i class="fa-solid fa-fire text-lg"></i>
+        </div>
+        <div>
+          <p class="text-xs text-slate-400 font-medium">Total Goals</p>
+          <p id="kpi-goals" class="font-display text-2xl font-bold text-white leading-tight">0</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: STANDINGS -->
+    <section id="tab-standings" class="tab-panel space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="font-display text-xl font-bold text-white">League Standings</h2>
+          <p class="text-xs text-slate-400">Win = 3 pts • Draw = 1 pt • Loss = 0 pts. Tiebreaker: GD &rarr; GF &rarr; Team Name.</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20">
+            <i class="fa-solid fa-crown text-[10px]"></i> Leader
+          </span>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden shadow-xl">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-navy-900/90 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-800">
+                <th class="py-3.5 px-3 sm:px-4 text-center w-12">Pos</th>
+                <th class="py-3.5 px-3 sm:px-4 min-w-[180px]">Team & Manager</th>
+                <th class="py-3.5 px-2 sm:px-3 text-center" title="Matches Played">MP</th>
+                <th class="py-3.5 px-2 sm:px-3 text-center" title="Wins">W</th>
+                <th class="py-3.5 px-2 sm:px-3 text-center" title="Draws">D</th>
+                <th class="py-3.5 px-2 sm:px-3 text-center" title="Losses">L</th>
+                <th class="py-3.5 px-2 sm:px-3 text-center hidden sm:table-cell" title="Goals Scored">GF</th>
+                <th class="py-3.5 px-2 sm:px-3 text-center hidden sm:table-cell" title="Goals Conceded">GA</th>
+                <th class="py-3.5 px-2 sm:px-3 text-center" title="Goal Difference">GD</th>
+                <th class="py-3.5 px-3 sm:px-4 text-center font-bold text-white" title="Points">Pts</th>
+              </tr>
+            </thead>
+            <tbody id="standings-body" class="divide-y divide-slate-800/60 text-sm">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+        <div id="standings-empty" class="hidden py-14 px-4 text-center">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-navy-800 flex items-center justify-center text-slate-500 mb-3">
+            <i class="fa-solid fa-trophy text-2xl"></i>
+          </div>
+          <h3 class="text-white font-semibold text-base">No teams in the league yet</h3>
+          <p class="text-slate-400 text-sm mt-1 max-w-sm mx-auto">Add managers and teams to start building your table, or load a sample league to explore.</p>
+          <div class="mt-5 flex flex-wrap justify-center gap-2">
+            <button onclick="switchTab('teams')" class="px-4 py-2 rounded-xl bg-pitch-500 hover:bg-pitch-400 text-navy-950 font-semibold text-sm transition">
+              <i class="fa-solid fa-plus mr-1"></i> Add Teams
+            </button>
+            <button onclick="loadSampleLeague()" class="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-white font-medium text-sm transition">
+              Load Sample League
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TEAMS & MANAGERS -->
+    <section id="tab-teams" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Add/Edit Team Form -->
+        <div class="lg:col-span-1">
+          <div class="glass-card rounded-2xl p-5 sticky top-36">
+            <h2 id="team-form-title" class="font-display text-lg font-bold text-white mb-1 flex items-center gap-2">
+              <i class="fa-solid fa-user-plus text-pitch-400"></i> Register Team
+            </h2>
+            <p class="text-xs text-slate-400 mb-4">Add a club name and the manager controlling it.</p>
+
+            <form id="team-form" onsubmit="handleTeamSubmit(event)" class="space-y-4">
+              <input type="hidden" id="edit-team-id" value="">
+              <div>
+                <label for="team-name" class="block text-xs font-medium text-slate-300 mb-1.5">Team / Club Name</label>
+                <input id="team-name" type="text" required placeholder="e.g. FC Barcelona"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-navy-900 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-pitch-500/50 focus:border-pitch-500 text-sm transition">
+              </div>
+              <div>
+                <label for="manager-name" class="block text-xs font-medium text-slate-300 mb-1.5">Manager Name</label>
+                <input id="manager-name" type="text" required placeholder="e.g. Rahul K."
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-navy-900 border border-slate-700/80 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-pitch-500/50 focus:border-pitch-500 text-sm transition">
+              </div>
+              <div class="flex gap-2 pt-1">
+                <button type="submit" id="team-submit-btn" class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-pitch-500 to-pitch-400 hover:from-pitch-400 hover:to-pitch-300 text-navy-950 font-bold text-sm shadow-lg shadow-pitch-500/20 transition">
+                  Add Team
+                </button>
+                <button type="button" id="team-cancel-btn" onclick="cancelEditTeam()" class="hidden px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-300 text-sm font-medium transition">
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Registered Teams List -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-xl font-bold text-white">Registered Participants</h2>
+            <span id="teams-count-label" class="text-xs font-medium px-2.5 py-1 rounded-full bg-navy-800 text-slate-300 border border-slate-700">0 teams</span>
+          </div>
+
+          <div id="teams-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div id="teams-empty" class="hidden glass-card rounded-2xl py-12 px-4 text-center">
+            <i class="fa-solid fa-users-slash text-3xl text-slate-500 mb-3"></i>
+            <p class="text-white font-semibold">No teams registered</p>
+            <p class="text-slate-400 text-xs mt-1">Use the form to add your first team and manager.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FIXTURES -->
+    <section id="tab-fixtures" class="tab-panel hidden space-y-6">
+      <!-- Generator & Manual Fixture Controls -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Auto Generate Card -->
+        <div class="glass-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <h3 class="font-display font-bold text-white text-base flex items-center gap-2">
+              <i class="fa-solid fa-bolt text-electric-400"></i> Auto-Generate Round-Robin
+            </h3>
+            <p class="text-xs text-slate-400 mt-1">Automatically create a balanced schedule for all registered teams.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="rr-type" class="flex-1 min-w-[170px] px-3 py-2.5 rounded-xl bg-navy-900 border border-slate-700/80 text-sm text-white focus:outline-none focus:ring-2 focus:ring-electric-500/50">
+              <option value="single">Single Round-Robin (Play once)</option>
+              <option value="double">Double Round-Robin (Home & Away)</option>
+            </select>
+            <button onclick="generateRoundRobin()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-electric-500 to-electric-400 hover:from-electric-400 hover:to-electric-300 text-navy-950 font-bold text-sm shadow-lg shadow-electric-500/20 transition whitespace-nowrap">
+              <i class="fa-solid fa-gears mr-1"></i> Generate
+            </button>
+          </div>
+        </div>
+
+        <!-- Manual Fixture Card -->
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <h3 class="font-display font-bold text-white text-base flex items-center gap-2">
+            <i class="fa-solid fa-plus-circle text-pitch-400"></i> Add Manual Fixture
+          </h3>
+          <form id="fixture-form" onsubmit="handleManualFixture(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <select id="fix-home" required class="sm:col-span-4 px-3 py-2 rounded-xl bg-navy-900 border border-slate-700/80 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-pitch-500/50">
+              <option value="">Home Team</option>
+            </select>
+            <select id="fix-away" required class="sm:col-span-4 px-3 py-2 rounded-xl bg-navy-900 border border-slate-700/80 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-pitch-500/50">
+              <option value="">Away Team</option>
+            </select>
+            <input id="fix-round" type="number" min="1" placeholder="MW #" title="Matchweek / Round"
+              class="sm:col-span-2 px-3 py-2 rounded-xl bg-navy-900 border border-slate-700/80 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-pitch-500/50">
+            <button type="submit" class="sm:col-span-2 py-2 px-3 rounded-xl bg-pitch-500 hover:bg-pitch-400 text-navy-950 font-bold text-sm transition">
+              Add
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Upcoming Fixtures List -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display text-xl font-bold text-white">Upcoming Fixtures</h2>
+          <button id="clear-fixtures-btn" onclick="confirmClearUpcoming()" class="hidden text-xs text-rose-400 hover:text-rose-300 font-medium transition">
+            <i class="fa-solid fa-trash-can mr-1"></i> Clear Unplayed
+          </button>
+        </div>
+
+        <div id="fixtures-container" class="space-y-6">
+          <!-- Grouped by Matchweek -->
+        </div>
+
+        <div id="fixtures-empty" class="hidden glass-card rounded-2xl py-14 px-4 text-center">
+          <i class="fa-solid fa-calendar-xmark text-3xl text-slate-500 mb-3"></i>
+          <h3 class="text-white font-semibold">No upcoming fixtures</h3>
+          <p class="text-slate-400 text-xs mt-1 max-w-sm mx-auto">Generate a round-robin schedule above or manually schedule a match between two teams.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MATCH HISTORY -->
+    <section id="tab-history" class="tab-panel hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="font-display text-xl font-bold text-white">Match Result History</h2>
+          <p class="text-xs text-slate-400">Newest results appear first. Editing or undoing a match updates the standings instantly.</p>
+        </div>
+        <div class="relative w-full sm:w-64">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+          <input id="history-search" oninput="renderHistory()" type="text" placeholder="Search team or manager..."
+            class="w-full pl-8 pr-3 py-2 rounded-xl bg-navy-900 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-electric-500/50">
+        </div>
+      </div>
+
+      <div id="history-list" class="space-y-3">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div id="history-empty" class="hidden glass-card rounded-2xl py-14 px-4 text-center">
+        <i class="fa-solid fa-clock-rotate-left text-3xl text-slate-500 mb-3"></i>
+        <h3 class="text-white font-semibold">No completed matches yet</h3>
+        <p class="text-slate-400 text-xs mt-1">Record scores from the Fixtures tab to build your match history.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Edit Result Modal -->
+  <div id="edit-match-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-card w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-700/80">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-display text-lg font-bold text-white">Edit Match Result</h3>
+        <button onclick="closeEditMatchModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="saveEditedMatch(event)" class="space-y-5">
+        <input type="hidden" id="modal-match-id">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex-1 text-center">
+            <p id="modal-home-name" class="font-bold text-white text-sm truncate"></p>
+            <p id="modal-home-mgr" class="text-[11px] text-slate-400 truncate mb-2"></p>
+            <input id="modal-home-score" type="number" min="0" required
+              class="w-20 mx-auto text-center text-2xl font-display font-bold py-2 rounded-xl bg-navy-900 border border-slate-700 text-white focus:outline-none focus:ring-2 focus:ring-pitch-500">
+          </div>
+          <span class="text-slate-500 font-bold text-lg">-</span>
+          <div class="flex-1 text-center">
+            <p id="modal-away-name" class="font-bold text-white text-sm truncate"></p>
+            <p id="modal-away-mgr" class="text-[11px] text-slate-400 truncate mb-2"></p>
+            <input id="modal-away-score" type="number" min="0" required
+              class="w-20 mx-auto text-center text-2xl font-display font-bold py-2 rounded-xl bg-navy-900 border border-slate-700 text-white focus:outline-none focus:ring-2 focus:ring-pitch-500">
+          </div>
+        </div>
+        <div class="flex gap-2 justify-end pt-2">
+          <button type="button" onclick="closeEditMatchModal()" class="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-300 text-sm font-medium">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-pitch-500 hover:bg-pitch-400 text-navy-950 text-sm font-bold">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Import/Export Modal -->
+  <div id="data-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-card w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-700/80 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-lg font-bold text-white">Backup & Restore Data</h3>
+        <button onclick="closeDataModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <p class="text-xs text-slate-400">All changes are automatically saved in your browser. You can also export a JSON backup or import one from another device.</p>
+      <div class="space-y-3 pt-1">
+        <button onclick="exportJSON()" class="w-full py-2.5 px-4 rounded-xl bg-electric-500 hover:bg-electric-400 text-navy-950 font-bold text-sm flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-download"></i> Export League as JSON
+        </button>
+        <label class="w-full py-2.5 px-4 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-white font-medium text-sm flex items-center justify-center gap-2 cursor-pointer transition">
+          <i class="fa-solid fa-upload text-pitch-400"></i> Import JSON Backup
+          <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal (No native alert/confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-card w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-slate-700/80 space-y-4">
+      <div class="flex items-start gap-3">
+        <div id="confirm-icon-wrap" class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="font-display text-base font-bold text-white">Are you sure?</h3>
+          <p id="confirm-message" class="text-xs text-slate-300 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-300 text-xs font-semibold">Cancel</button>
+        <button id="confirm-action-btn" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <footer class="border-t border-slate-800/60 py-4 text-center text-xs text-slate-500">
+    eFootball League Manager &bull; Saved locally in browser
+  </footer>
+
+  <script>
+    // =========================================================================
+    // STATE & LOCALSTORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'efootball_league_manager_v1';
+
+    let state = {
+      teams: [],    // { id, name, manager }
+      matches: []   // { id, homeId, awayId, round, homeScore, awayScore, completed, completedAt }
+    };
+
+    let currentTab = 'standings';
+    let confirmCallback = null;
+
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Could not save to localStorage', 'error');
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.teams) && Array.isArray(parsed.matches)) {
+            state = parsed;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to parse saved state:', e);
+      }
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getTeamById(id) {
+      return state.teams.find(t => t.id === id) || null;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-navy-800 border-pitch-500/50 text-pitch-400',
+        error: 'bg-navy-800 border-rose-500/50 text-rose-400',
+        info: 'bg-navy-800 border-electric-500/50 text-electric-400'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        info: 'fa-circle-info'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl border shadow-xl text-xs font-semibold transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span class="text-slate-100">${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      requestAnimationFrame(() => {
+        el.classList.remove('translate-y-2', 'opacity-0');
+      });
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function openConfirmModal(title, message, onConfirm, confirmText = 'Confirm', danger = true) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const btn = document.getElementById('confirm-action-btn');
+      btn.textContent = confirmText;
+      btn.className = danger
+        ? 'px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold transition'
+        : 'px-4 py-2 rounded-xl bg-pitch-500 hover:bg-pitch-400 text-navy-950 text-xs font-bold transition';
+      const iconWrap = document.getElementById('confirm-icon-wrap');
+      iconWrap.className = danger
+        ? 'w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center shrink-0'
+        : 'w-10 h-10 rounded-xl bg-pitch-500/15 text-pitch-400 flex items-center justify-center shrink-0';
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirm-action-btn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmModal();
+    });
+
+    // =========================================================================
+    // TAB NAVIGATION
+    // =========================================================================
+    function switchTab(tabId) {
+      currentTab = tabId;
+      document.querySelectorAll('.tab-panel').forEach(p => {
+        p.classList.add('hidden');
+        p.classList.remove('tab-fade');
+      });
+      const activePanel = document.getElementById(`tab-${tabId}`);
+      if (activePanel) {
+        activePanel.classList.remove('hidden');
+        activePanel.classList.add('tab-fade');
+      }
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabId;
+        if (isActive) {
+          btn.className = 'tab-btn whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 border-pitch-400 text-pitch-400 transition flex items-center gap-2';
+        } else {
+          btn.className = 'tab-btn whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-2';
+        }
+      });
+    }
+
+    // =========================================================================
+    // STANDINGS CALCULATION
+    // =========================================================================
+    function calculateStandings() {
+      const table = state.teams.map(t => ({
+        team: t,
+        mp: 0, w: 0, d: 0, l: 0,
+        gf: 0, ga: 0, gd: 0, pts: 0
+      }));
+      const map = new Map(table.map(row => [row.team.id, row]));
+
+      state.matches.forEach(m => {
+        if (!m.completed) return;
+        const home = map.get(m.homeId);
+        const away = map.get(m.awayId);
+        if (!home || !away) return;
+
+        const hs = Number(m.homeScore);
+        const as = Number(m.awayScore);
+
+        home.mp++; away.mp++;
+        home.gf += hs; home.ga += as;
+        away.gf += as; away.ga += hs;
+
+        if (hs > as) {
+          home.w++; home.pts += 3;
+          away.l++;
+        } else if (as > hs) {
+          away.w++; away.pts += 3;
+          home.l++;
+        } else {
+          home.d++; home.pts += 1;
+          away.d++; away.pts += 1;
+        }
+      });
+
+      table.forEach(row => { row.gd = row.gf - row.ga; });
+
+      table.sort((a, b) => {
+        if (b.pts !== a.pts) return b.pts - a.pts;
+        if (b.gd !== a.gd) return b.gd - a.gd;
+        if (b.gf !== a.gf) return b.gf - a.gf;
+        return a.team.name.localeCompare(b.team.name);
+      });
+
+      return table;
+    }
+
+    // =========================================================================
+    // RENDER ALL
+    // =========================================================================
+    function renderAll() {
+      renderKPIs();
+      renderStandings();
+      renderTeams();
+      renderFixtureSelects();
+      renderFixtures();
+      renderHistory();
+    }
+
+    function renderKPIs() {
+      const completed = state.matches.filter(m => m.completed);
+      const upcoming = state.matches.filter(m => !m.completed);
+      const totalGoals = completed.reduce((acc, m) => acc + Number(m.homeScore) + Number(m.awayScore), 0);
+
+      document.getElementById('kpi-teams').textContent = state.teams.length;
+      document.getElementById('kpi-played').textContent = completed.length;
+      document.getElementById('kpi-upcoming').textContent = upcoming.length;
+      document.getElementById('kpi-goals').textContent = totalGoals;
+
+      document.getElementById('badge-fixtures').textContent = upcoming.length;
+      document.getElementById('badge-history').textContent = completed.length;
+    }
+
+    function renderStandings() {
+      const tbody = document.getElementById('standings-body');
+      const empty = document.getElementById('standings-empty');
+      const standings = calculateStandings();
+
+      if (standings.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = standings.map((row, idx) => {
+        const pos = idx + 1;
+        const isLeader = pos === 1 && row.mp > 0;
+        const gdStr = row.gd > 0 ? `+${row.gd}` : `${row.gd}`;
+        const gdColor = row.gd > 0 ? 'text-pitch-400' : row.gd < 0 ? 'text-rose-400' : 'text-slate-400';
+
+        return `
+          <tr class="transition hover:bg-navy-800/60 ${isLeader ? 'bg-gradient-to-r from-amber-500/10 via-pitch-500/5 to-transparent' : ''}">
+            <td class="py-3 px-3 sm:px-4 text-center">
+              ${isLeader
+                ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-display font-bold text-xs"><i class="fa-solid fa-crown text-[10px]"></i></span>`
+                : `<span class="font-display font-bold text-slate-400">${pos}</span>`}
+            </td>
+            <td class="py-3 px-3 sm:px-4">
+              <div class="font-semibold text-white leading-snug">${escapeHtml(row.team.name)}</div>
+              <div class="text-[11px] text-slate-400 flex items-center gap-1">
+                <i class="fa-regular fa-user text-[9px]"></i> ${escapeHtml(row.team.manager)}
+              </div>
+            </td>
+            <td class="py-3 px-2 sm:px-3 text-center text-slate-300 font-medium">${row.mp}</td>
+            <td class="py-3 px-2 sm:px-3 text-center text-pitch-400 font-medium">${row.w}</td>
+            <td class="py-3 px-2 sm:px-3 text-center text-slate-400">${row.d}</td>
+            <td class="py-3 px-2 sm:px-3 text-center text-rose-400">${row.l}</td>
+            <td class="py-3 px-2 sm:px-3 text-center text-slate-300 hidden sm:table-cell">${row.gf}</td>
+            <td class="py-3 px-2 sm:px-3 text-center text-slate-300 hidden sm:table-cell">${row.ga}</td>
+            <td class="py-3 px-2 sm:px-3 text-center font-semibold ${gdColor}">${gdStr}</td>
+            <td class="py-3 px-3 sm:px-4 text-center">
+              <span class="font-display font-extrabold text-base ${isLeader ? 'text-amber-300' : 'text-white'}">${row.pts}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderTeams() {
+      const list = document.getElementById('teams-list');
+      const empty = document.getElementById('teams-empty');
+      document.getElementById('teams-count-label').textContent = `${state.teams.length} team${state.teams.length === 1 ? '' : 's'}`;
+
+      if (state.teams.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      list.innerHTML = state.teams.map(t => {
+        const initials = t.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        return `
+          <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3 hover:border-slate-700 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-navy-700 to-navy-800 border border-slate-700/80 flex items-center justify-center font-display font-bold text-pitch-400 text-sm shrink-0">
+                ${escapeHtml(initials)}
+              </div>
+              <div class="min-w-0">
+                <h4 class="font-semibold text-white text-sm truncate">${escapeHtml(t.name)}</h4>
+                <p class="text-xs text-slate-400 truncate flex items-center gap-1.5 mt-0.5">
+                  <i class="fa-solid fa-user-tie text-[10px] text-electric-400"></i> ${escapeHtml(t.manager)}
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="startEditTeam('${t.id}')" title="Edit team" class="p-2 rounded-lg hover:bg-navy-700 text-slate-400 hover:text-electric-400 transition">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <button onclick="confirmRemoveTeam('${t.id}')" title="Remove team" class="p-2 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 transition">
+                <i class="fa-solid fa-trash-can text-xs"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderFixtureSelects() {
+      const homeSel = document.getElementById('fix-home');
+      const awaySel = document.getElementById('fix-away');
+      const prevHome = homeSel.value;
+      const prevAway = awaySel.value;
+
+      const options = state.teams.map(t => `<option value="${t.id}">${escapeHtml(t.name)} (${escapeHtml(t.manager)})</option>`).join('');
+      homeSel.innerHTML = `<option value="">Home Team</option>${options}`;
+      awaySel.innerHTML = `<option value="">Away Team</option>${options}`;
+
+      homeSel.value = prevHome;
+      awaySel.value = prevAway;
+    }
+
+    function renderFixtures() {
+      const container = document.getElementById('fixtures-container');
+      const empty = document.getElementById('fixtures-empty');
+      const clearBtn = document.getElementById('clear-fixtures-btn');
+
+      const upcoming = state.matches.filter(m => !m.completed);
+      if (upcoming.length === 0) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden');
+        clearBtn.classList.add('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      clearBtn.classList.remove('hidden');
+
+      // Group by round
+      const groups = {};
+      upcoming.forEach(m => {
+        const r = m.round || 1;
+        if (!groups[r]) groups[r] = [];
+        groups[r].push(m);
+      });
+
+      const sortedRounds = Object.keys(groups).map(Number).sort((a, b) => a - b);
+      container.innerHTML = sortedRounds.map(round => `
+        <div class="space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-electric-500/15 border border-electric-500/25 text-electric-400 font-display font-bold text-xs uppercase tracking-wider">
+              Matchweek ${round}
+            </span>
+            <div class="h-px flex-1 bg-slate-800/80"></div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${groups[round].map(m => {
+              const home = getTeamById(m.homeId);
+              const away = getTeamById(m.awayId);
+              if (!home || !away) return '';
+              return `
+                <div class="glass-card rounded-2xl p-4 space-y-3 hover:border-slate-700 transition">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex-1 min-w-0 text-right">
+                      <p class="font-bold text-white text-sm truncate">${escapeHtml(home.name)}</p>
+                      <p class="text-[11px] text-slate-400 truncate">${escapeHtml(home.manager)}</p>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 shrink-0 px-2">
+                      <input id="hs-${m.id}" type="number" min="0" placeholder="0" aria-label="Home score"
+                        class="w-11 h-10 text-center font-display font-bold text-lg rounded-xl bg-navy-900 border border-slate-700 text-white focus:outline-none focus:ring-2 focus:ring-pitch-500">
+                      <span class="text-slate-500 font-bold text-xs">VS</span>
+                      <input id="as-${m.id}" type="number" min="0" placeholder="0" aria-label="Away score"
+                        class="w-11 h-10 text-center font-display font-bold text-lg rounded-xl bg-navy-900 border border-slate-700 text-white focus:outline-none focus:ring-2 focus:ring-pitch-500">
+                    </div>
+
+                    <div class="flex-1 min-w-0 text-left">
+                      <p class="font-bold text-white text-sm truncate">${escapeHtml(away.name)}</p>
+                      <p class="text-[11px] text-slate-400 truncate">${escapeHtml(away.manager)}</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between pt-2 border-t border-slate-800/70">
+                    <button onclick="deleteFixture('${m.id}')" class="text-xs text-slate-500 hover:text-rose-400 transition">
+                      <i class="fa-solid fa-trash-can mr-1"></i> Remove
+                    </button>
+                    <button onclick="recordScore('${m.id}')" class="px-3.5 py-1.5 rounded-lg bg-pitch-500 hover:bg-pitch-400 text-navy-950 font-bold text-xs transition flex items-center gap-1.5">
+                      <i class="fa-solid fa-check"></i> Save Result
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      const empty = document.getElementById('history-empty');
+      const query = (document.getElementById('history-search').value || '').trim().toLowerCase();
+
+      const completed = state.matches
+        .filter(m => m.completed)
+        .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))
+        .filter(m => {
+          if (!query) return true;
+          const h = getTeamById(m.homeId);
+          const a = getTeamById(m.awayId);
+          const hay = `${h?.name || ''} ${h?.manager || ''} ${a?.name || ''} ${a?.manager || ''}`.toLowerCase();
+          return hay.includes(query);
+        });
+
+      if (completed.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      list.innerHTML = completed.map(m => {
+        const home = getTeamById(m.homeId);
+        const away = getTeamById(m.awayId);
+        if (!home || !away) return '';
+
+        const hs = Number(m.homeScore);
+        const as = Number(m.awayScore);
+        const dateStr = m.completedAt ? new Date(m.completedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+
+        let badge = `<span class="px-2 py-0.5 rounded-md bg-slate-700/60 text-slate-300 text-[10px] font-bold uppercase">Draw</span>`;
+        if (hs > as) badge = `<span class="px-2 py-0.5 rounded-md bg-pitch-500/15 text-pitch-400 text-[10px] font-bold uppercase">Home Win</span>`;
+        if (as > hs) badge = `<span class="px-2 py-0.5 rounded-md bg-electric-500/15 text-electric-400 text-[10px] font-bold uppercase">Away Win</span>`;
+
+        return `
+          <div class="glass-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-slate-700 transition">
+            <div class="flex items-center gap-2 text-[11px] text-slate-400 shrink-0 sm:w-36">
+              <span class="font-bold text-slate-300">MW ${m.round || 1}</span>
+              <span>&bull;</span>
+              <span>${dateStr}</span>
+            </div>
+
+            <div class="flex-1 flex items-center justify-center gap-3 min-w-0">
+              <div class="flex-1 text-right min-w-0">
+                <p class="font-semibold text-sm truncate ${hs > as ? 'text-pitch-400' : 'text-white'}">${escapeHtml(home.name)}</p>
+                <p class="text-[11px] text-slate-400 truncate">${escapeHtml(home.manager)}</p>
+              </div>
+              <div class="px-3.5 py-1.5 rounded-xl bg-navy-900 border border-slate-700 font-display font-extrabold text-lg text-white shrink-0 tracking-wide">
+                ${hs} <span class="text-slate-500 mx-0.5">-</span> ${as}
+              </div>
+              <div class="flex-1 text-left min-w-0">
+                <p class="font-semibold text-sm truncate ${as > hs ? 'text-electric-400' : 'text-white'}">${escapeHtml(away.name)}</p>
+                <p class="text-[11px] text-slate-400 truncate">${escapeHtml(away.manager)}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 sm:w-44">
+              ${badge}
+              <div class="flex items-center gap-1">
+                <button onclick="openEditMatchModal('${m.id}')" title="Edit score" class="p-2 rounded-lg hover:bg-navy-700 text-slate-400 hover:text-electric-400 transition">
+                  <i class="fa-solid fa-pen text-xs"></i>
+                </button>
+                <button onclick="undoMatchResult('${m.id}')" title="Undo result (return to fixtures)" class="p-2 rounded-lg hover:bg-amber-500/15 text-slate-400 hover:text-amber-400 transition">
+                  <i class="fa-solid fa-rotate-left text-xs"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // TEAMS CRUD
+    // =========================================================================
+    function handleTeamSubmit(e) {
+      e.preventDefault();
+      const idInput = document.getElementById('edit-team-id');
+      const nameInput = document.getElementById('team-name');
+      const mgrInput = document.getElementById('manager-name');
+      const name = nameInput.value.trim();
+      const manager = mgrInput.value.trim();
+
+      if (!name || !manager) return;
+
+      if (idInput.value) {
+        const team = getTeamById(idInput.value);
+        if (team) {
+          team.name = name;
+          team.manager = manager;
+          showToast('Team updated successfully');
+        }
+        cancelEditTeam();
+      } else {
+        state.teams.push({ id: uid(), name, manager });
+        nameInput.value = '';
+        mgrInput.value = '';
+        showToast(`${name} added to the league`);
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    function startEditTeam(id) {
+      const team = getTeamById(id);
+      if (!team) return;
+      document.getElementById('edit-team-id').value = team.id;
+      document.getElementById('team-name').value = team.name;
+      document.getElementById('manager-name').value = team.manager;
+      document.getElementById('team-form-title').innerHTML = `<i class="fa-solid fa-pen text-electric-400"></i> Edit Team`;
+      document.getElementById('team-submit-btn').textContent = 'Update Team';
+      document.getElementById('team-cancel-btn').classList.remove('hidden');
+      document.getElementById('team-name').focus();
+    }
+
+    function cancelEditTeam() {
+      document.getElementById('edit-team-id').value = '';
+      document.getElementById('team-name').value = '';
+      document.getElementById('manager-name').value = '';
+      document.getElementById('team-form-title').innerHTML = `<i class="fa-solid fa-user-plus text-pitch-400"></i> Register Team`;
+      document.getElementById('team-submit-btn').textContent = 'Add Team';
+      document.getElementById('team-cancel-btn').classList.add('hidden');
+    }
+
+    function confirmRemoveTeam(id) {
+      const team = getTeamById(id);
+      if (!team) return;
+      const relatedMatches = state.matches.filter(m => m.homeId === id || m.awayId === id).length;
+      const msg = relatedMatches > 0
+        ? `"${team.name}" is involved in ${relatedMatches} match(es). Removing this team will also delete those fixtures/results.`
+        : `Remove "${team.name}" (${team.manager}) from the league?`;
+
+      openConfirmModal('Remove Team?', msg, () => {
+        state.teams = state.teams.filter(t => t.id !== id);
+        state.matches = state.matches.filter(m => m.homeId !== id && m.awayId !== id);
+        saveState();
+        renderAll();
+        showToast('Team removed', 'info');
+      }, 'Remove');
+    }
+
+    // =========================================================================
+    // FIXTURES & RESULTS
+    // =========================================================================
+    function generateRoundRobin() {
+      if (state.teams.length < 2) {
+        showToast('Register at least 2 teams first', 'error');
+        return;
+      }
+      const type = document.getElementById('rr-type').value;
+      const existingCount = state.matches.length;
+
+      const runGen = () => {
+        const teamIds = state.teams.map(t => t.id);
+        if (teamIds.length % 2 !== 0) teamIds.push(null); // bye
+        const numTeams = teamIds.length;
+        const numRounds = numTeams - 1;
+        const half = numTeams / 2;
+
+        const newMatches = [];
+        let working = [...teamIds];
+
+        for (let round = 0; round < numRounds; round++) {
+          for (let i = 0; i < half; i++) {
+            const home = working[i];
+            const away = working[numTeams - 1 - i];
+            if (home && away) {
+              newMatches.push({
+                id: uid(),
+                homeId: round % 2 === 0 ? home : away,
+                awayId: round % 2 === 0 ? away : home,
+                round: round + 1,
+                homeScore: null,
+                awayScore: null,
+                completed: false,
+                completedAt: null
+              });
+            }
+          }
+          // rotate all except first
+          working = [working[0], working[numTeams - 1], ...working.slice(1, numTeams - 1)];
+        }
+
+        if (type === 'double') {
+          const secondLeg = newMatches.map(m => ({
+            id: uid(),
+            homeId: m.awayId,
+            awayId: m.homeId,
+            round: m.round + numRounds,
+            homeScore: null,
+            awayScore: null,
+            completed: false,
+            completedAt: null
+          }));
+          newMatches.push(...secondLeg);
+        }
+
+        // Replace only unplayed if user confirms appending vs replacing
+        state.matches.push(...newMatches);
+        saveState();
+        renderAll();
+        showToast(`Generated ${newMatches.length} fixtures`);
+      };
+
+      if (existingCount > 0) {
+        openConfirmModal(
+          'Generate New Fixtures?',
+          `You already have ${existingCount} match(es) recorded or scheduled. New round-robin fixtures will be added to your schedule.`,
+          runGen,
+          'Generate & Add',
+          false
+        );
+      } else {
+        runGen();
+      }
+    }
+
+    function handleManualFixture(e) {
+      e.preventDefault();
+      const homeId = document.getElementById('fix-home').value;
+      const awayId = document.getElementById('fix-away').value;
+      const round = Number(document.getElementById('fix-round').value) || 1;
+
+      if (!homeId || !awayId) return;
+      if (homeId === awayId) {
+        showToast('Home and Away teams must be different', 'error');
+        return;
+      }
+
+      state.matches.push({
+        id: uid(),
+        homeId,
+        awayId,
+        round,
+        homeScore: null,
+        awayScore: null,
+        completed: false,
+        completedAt: null
+      });
+      document.getElementById('fixture-form').reset();
+      saveState();
+      renderAll();
+      showToast('Fixture scheduled');
+    }
+
+    function recordScore(matchId) {
+      const m = state.matches.find(x => x.id === matchId);
+      if (!m) return;
+      const hsEl = document.getElementById(`hs-${matchId}`);
+      const asEl = document.getElementById(`as-${matchId}`);
+      const hs = hsEl.value === '' ? 0 : Number(hsEl.value);
+      const as = asEl.value === '' ? 0 : Number(asEl.value);
+
+      if (isNaN(hs) || isNaN(as) || hs < 0 || as < 0) {
+        showToast('Please enter valid scores', 'error');
+        return;
+      }
+
+      m.homeScore = hs;
+      m.awayScore = as;
+      m.completed = true;
+      m.completedAt = Date.now();
+      saveState();
+      renderAll();
+      showToast('Result recorded & standings updated');
+    }
+
+    function deleteFixture(matchId) {
+      state.matches = state.matches.filter(m => m.id !== matchId);
+      saveState();
+      renderAll();
+      showToast('Fixture removed', 'info');
+    }
+
+    function confirmClearUpcoming() {
+      const count = state.matches.filter(m => !m.completed).length;
+      openConfirmModal(
+        'Clear Unplayed Fixtures?',
+        `This will delete all ${count} upcoming fixture(s). Completed match history will remain safe.`,
+        () => {
+          state.matches = state.matches.filter(m => m.completed);
+          saveState();
+          renderAll();
+          showToast('Upcoming fixtures cleared', 'info');
+        },
+        'Clear All'
+      );
+    }
+
+    function openEditMatchModal(matchId) {
+      const m = state.matches.find(x => x.id === matchId);
+      if (!m) return;
+      const home = getTeamById(m.homeId);
+      const away = getTeamById(m.awayId);
+      document.getElementById('modal-match-id').value = m.id;
+      document.getElementById('modal-home-name').textContent = home?.name || 'Home';
+      document.getElementById('modal-home-mgr').textContent = home?.manager || '';
+      document.getElementById('modal-away-name').textContent = away?.name || 'Away';
+      document.getElementById('modal-away-mgr').textContent = away?.manager || '';
+      document.getElementById('modal-home-score').value = m.homeScore;
+      document.getElementById('modal-away-score').value = m.awayScore;
+
+      const modal = document.getElementById('edit-match-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditMatchModal() {
+      const modal = document.getElementById('edit-match-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveEditedMatch(e) {
+      e.preventDefault();
+      const id = document.getElementById('modal-match-id').value;
+      const m = state.matches.find(x => x.id === id);
+      if (!m) return;
+      m.homeScore = Math.max(0, Number(document.getElementById('modal-home-score').value) || 0);
+      m.awayScore = Math.max(0, Number(document.getElementById('modal-away-score').value) || 0);
+      saveState();
+      renderAll();
+      closeEditMatchModal();
+      showToast('Score updated');
+    }
+
+    function undoMatchResult(matchId) {
+      openConfirmModal(
+        'Undo Match Result?',
+        'This match will move back to Upcoming Fixtures and standings will recalculate automatically.',
+        () => {
+          const m = state.matches.find(x => x.id === matchId);
+          if (m) {
+            m.completed = false;
+            m.homeScore = null;
+            m.awayScore = null;
+            m.completedAt = null;
+            saveState();
+            renderAll();
+            showToast('Match returned to fixtures', 'info');
+          }
+        },
+        'Undo Result',
+        false
+      );
+    }
+
+    // =========================================================================
+    // SAMPLE LEAGUE, RESET & IMPORT/EXPORT
+    // =========================================================================
+    function loadSampleLeaguePrompt() {
+      if (state.teams.length > 0 || state.matches.length > 0) {
+        openConfirmModal(
+          'Load Sample League?',
+          'This will replace your current league data with a demo eFootball tournament.',
+          loadSampleLeague,
+          'Load Sample',
+          false
+        );
+      } else {
+        loadSampleLeague();
+      }
+    }
+
+    function loadSampleLeague() {
+      const t1 = uid(), t2 = uid(), t3 = uid(), t4 = uid(), t5 = uid(), t6 = uid();
+      state.teams = [
+        { id: t1, name: 'FC Barcelona', manager: 'Arjun M.' },
+        { id: t2, name: 'Real Madrid', manager: 'Vishnu K.' },
+        { id: t3, name: 'Arsenal', manager: 'Midhun S.' },
+        { id: t4, name: 'Man City', manager: 'Akhil P.' },
+        { id: t5, name: 'AC Milan', manager: 'Faisal R.' },
+        { id: t6, name: 'Bayern Munich', manager: 'Nihal T.' }
+      ];
+      const now = Date.now();
+      state.matches = [
+        { id: uid(), homeId: t1, awayId: t2, round: 1, homeScore: 3, awayScore: 1, completed: true, completedAt: now - 86400000 * 3 },
+        { id: uid(), homeId: t3, awayId: t4, round: 1, homeScore: 2, awayScore: 2, completed: true, completedAt: now - 86400000 * 3 + 1000 },
+        { id: uid(), homeId: t5, awayId: t6, round: 1, homeScore: 1, awayScore: 2, completed: true, completedAt: now - 86400000 * 2 },
+        { id: uid(), homeId: t2, awayId: t3, round: 2, homeScore: 2, awayScore: 0, completed: true, completedAt: now - 86400000 },
+        { id: uid(), homeId: t4, awayId: t1, round: 2, homeScore: 1, awayScore: 3, completed: true, completedAt: now - 3600000 },
+        // Upcoming
+        { id: uid(), homeId: t6, awayId: t1, round: 2, homeScore: null, awayScore: null, completed: false, completedAt: null },
+        { id: uid(), homeId: t5, awayId: t3, round: 3, homeScore: null, awayScore: null, completed: false, completedAt: null },
+        { id: uid(), homeId: t4, awayId: t2, round: 3, homeScore: null, awayScore: null, completed: false, completedAt: null }
+      ];
+      saveState();
+      renderAll();
+      switchTab('standings');
+      showToast('Sample league loaded!');
+    }
+
+    function confirmResetLeague() {
+      openConfirmModal(
+        'Reset Entire League?',
+        'This will permanently delete all teams, fixtures, and match history from your browser.',
+        () => {
+          state = { teams: [], matches: [] };
+          saveState();
+          renderAll();
+          switchTab('standings');
+          showToast('League has been reset', 'info');
+        },
+        'Reset League'
+      );
+    }
+
+    function openImportExportModal() {
+      const m = document.getElementById('data-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeDataModal() {
+      const m = document.getElementById('data-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `efootball-league-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Backup exported');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed.teams) && Array.isArray(parsed.matches)) {
+            state = parsed;
+            saveState();
+            renderAll();
+            closeDataModal();
+            showToast('League backup imported!');
+          } else {
+            showToast('Invalid JSON format', 'error');
+          }
+        } catch (err) {
+          showToast('Failed to read JSON file', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      switchTab('standings');
+      renderAll();
+    });
+  </script>
+</body>
+</html>
